@@ -1,0 +1,29 @@
+# Bible study notebook
+
+Phone-first web app that replaces Baja's printed notebook (designed in Affinity), plus separate Bible, notes and devotional apps. Plain HTML, CSS and JavaScript. No build step: serve the folder and open `index.html`.
+
+## Files
+- `index.html`: page shell and all styles. Colors are the custom properties at the top (light and dark).
+- `data.js`: fixed content. Books, study methods (`METHODS`), page templates (`TYPES`), topics, verse of the day. To add a field to a page, add a line here.
+- `store.js`: saving. In Claude it uses the artifact database; anywhere else it uses this browser's localStorage. Swap `connect()` and `push()` for a real backend.
+- `app.js`: views, reference parser, search, editor.
+- `bible/`: BSB and KJV text, 8 files each, one chapter per line as `[bookIndex, [verses]]`. `PARTS` in `data.js` lists the first book of each file.
+
+- `fonts/study-display.woff2`: title font. Gloock narrowed to 87%, a free stand-in for Black Mango (paid, by Creativemedialab), under the license in `fonts/OFL.txt`. To use real Black Mango, buy a web license, change the `@font-face` at the top of `index.html`, and set `--thick` to 0.
+- Everything else is Quicksand Light (300), with heavier weights for labels and buttons, from Google Fonts. The signature is Yellowtail.
+
+## Rules
+- Keep field keys and document ids stable, or convert old pages. People's notes depend on them.
+- Escape everything the user typed with `esc()` before it goes into HTML.
+- BSB is public domain (CC0). KJV is public domain in the US. NIV, ESV, NLT and similar need a license or an API key from the publisher; do not paste their text in.
+- KJV "LORD" capitals were restored from the American King James Version, because the source file had lost them.
+- Check every change at 360 to 390px wide, in light and dark.
+
+## To run as its own site (not built yet)
+1. Sign-in and a database, so notes sync between phone and computer. Without this, notes stay in one browser.
+2. Web app manifest, icon and service worker, so it installs on the Home Screen and works offline.
+3. Bring notes over: Notebook > Text size, translation and backup > Save a backup, then Restore a backup on the new site.
+
+## From the printed notebook
+Dividers: Bible Study, Devotionals & Plans, Favorite Verses & Stories, Sermon Notes. Book pages: Author & Audience, Themes & Major Stories, Scriptures to Remember. Study insert: Date, Source, Passage Quoted, Sections Read, Themes / Message, Learnings, Application & Prayer. Sermon insert: Date, Church & Pastor, Sermon Title, Key Points, Sermon Notes, Scripture References / Deeper Study. Methods: SOAP, REAP, AEIOU, the 5 W's. Year tracker and devotional plans.
+Added for the app: quotes, study guides, journal, highlights, search.
