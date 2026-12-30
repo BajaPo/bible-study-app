@@ -145,8 +145,8 @@ const VIEWS = {
     const last = Store.get('state')?.read, lastRef = last && hashRef(last);
     const recent = pages().sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 5), plans = activePlans();
     const yearN = Object.values(daysDoc(y)).filter(Boolean).length;
-    view.innerHTML = `<div class="cover grad"><p>${now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p><h1>Bible Study</h1><div class="sig" aria-label="Baja">Baja</div>
-      <blockquote class="scripture" id="daily">&nbsp;</blockquote><button class="link" data-go="${refHash(r)}">Read ${fmt(r)}</button></div>${warn()}
+    view.innerHTML = `<div class="cover grad"><p>${now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p><h1>Bible Study</h1>
+      <blockquote class="scripture" id="daily">&nbsp;</blockquote><button class="link" data-go="${refHash(r)}">Read ${fmt(r)}</button></div>${warn()}${remind()}
       <section class="s"><h2>${lastRef ? 'Keep reading' : 'Start reading'}</h2><button class="btn wide" data-go="${lastRef ? refHash(lastRef) : 'read-john-1'}">${icon('book')} ${lastRef ? fmt(lastRef) : 'John 1'}</button></section>
       <section class="s"><h2>This week’s devotionals</h2><div class="week">${week.map(d => { const s = iso(d); return `<button data-day="${s}" aria-pressed="${isDone(s)}" ${s === t ? 'class="now"' : ''} ${s > t ? 'disabled' : ''} aria-label="${nice(s, { weekday: 'long', month: 'long', day: 'numeric' })}">${d.toLocaleDateString('en-US', { weekday: 'narrow' })}<b>${d.getDate()}</b></button>`; }).join('')}</div>
       <p class="soft small">${yearN ? `${count(yearN, 'day')} checked off in ${y}.` : 'Tap a day once you’ve done your devotional.'}</p>${plans.length ? `<div class="list">${plans.map(planRow).join('')}</div>` : ''}</section>
@@ -228,8 +228,8 @@ const VIEWS = {
   options() {
     view.innerHTML = headBar('Settings and backup', status(), 6) + `<section class="s"><h2>Translation</h2><div class="row">${Object.entries(TRANSLATIONS).map(([k, [, n]]) => `<button class="chip" data-t="${k}" aria-pressed="${prefs.t === k}">${n}</button>`).join('')}</div></section>
       <section class="s"><h2>Reading size</h2>${sizeRow()}<p class="scripture" style="font-size:var(--read);margin-top:8px">The LORD is my shepherd; I shall not want.</p></section>
-      <section class="s"><h2>Backup</h2><p>Keep a copy of everything you’ve written, or bring one back in.</p><div class="row" style="margin-top:12px"><button class="btn" data-act="export">Save a backup</button><label class="btn line" for="imp">Restore a backup</label><input id="imp" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></div></section>${Offline.supported ? '<section class="s" id="offline"></section>' : ''}`;
-    drawOffline();
+      <section class="s"><h2>Backup</h2><div id="backup"></div><p style="margin-top:12px"><label class="btn line" for="imp">Restore a backup</label><input id="imp" type="file" accept=".pdf,.json,application/pdf,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></p></section>${Offline.supported ? '<section class="s" id="offline"></section>' : ''}`;
+    backup = null; drawBackup(); drawOffline();
   },
 
   e(rest) { openEditor(rest.join('-')); }
@@ -238,10 +238,73 @@ function drawOffline() {
   const el = $('#offline'); if (!el) return;
   const text = { saving: `Saving the Bible to this device: ${Offline.percent}%`, ready: 'Ready. The whole Bible and your notebook open without a connection.', failed: 'The Bible isn’t fully saved to this device yet. Connect to the internet and try again.' }[Offline.state];
   const how = Offline.installed ? '' : Offline.canInstall ? '<p style="margin-top:12px"><button class="btn" data-act="install">Add to Home Screen</button></p>' :
-    Offline.apple ? '<p class="note" style="margin-top:12px">To add it to your Home Screen, open this page in Safari, tap Share, then Add to Home Screen. The Home Screen app keeps its own notes, so if you’ve already written some here, save a backup first and restore it there.</p>' :
+    Offline.apple ? '<p class="note" style="margin-top:12px">To add it to your Home Screen, open this page in Safari, tap Share, then Add to Home Screen. Do this if you plan to keep notes here: Safari can clear a site you haven’t opened in a while. The Home Screen app keeps its own notes, so if you’ve already written some here, save a backup first and restore it there.</p>' :
     '<p class="note" style="margin-top:12px">To add it to your Home Screen, open your browser’s menu and look for Install or Add to Home Screen.</p>';
   el.innerHTML = `<h2>Offline and Home Screen</h2><p>${text}</p>${Offline.state === 'failed' ? '<p style="margin-top:12px"><button class="btn line" data-act="saveoffline">Try again</button></p>' : ''}${how}`;
 }
+
+/* ---------- backup ---------- */
+let backup = null;              // { busy, n: pages, file }
+const canPdf = Pdf.supported && !window.claude?.use;
+const backupText = () => JSON.stringify({ app: 'bible-study-notebook', saved: new Date().toISOString(), items: Object.fromEntries(Store.items) }, null, 1);
+// A reminder on Today once there is writing that is two weeks past the last backup. "Not now" rests it for a week.
+const DAY = 864e5, backedUp = (at = Date.now()) => { prefs.backedUp = at; savePrefs(); };
+function remind() {
+  if (!canPdf || Date.now() < (prefs.remindAfter || 0)) return '';
+  const last = prefs.backedUp || 0, fresh = pages().filter(d => words(d) && (d.updated || 0) > last);
+  if (!fresh.length || Date.now() - (last || Math.min(...fresh.map(d => d.created || d.updated))) < 14 * DAY) return '';
+  return `<section class="s" id="remind" style="padding-bottom:0"><div class="note"><p>${last ? `Your last backup was ${nice(iso(new Date(last)))}, and you’ve written more since.` : 'You haven’t backed up your notebook yet.'} Your notes are only on this device.</p><div class="row" style="margin-top:8px"><button class="btn" data-act="gobackup">Back up now</button><button class="btn line" data-act="laterbackup">Not now</button></div></div></section>`;
+}
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+async function saveJson() {
+  const data = backupText(), filename = `bible-study-backup-${today()}.json`;
+  try {
+    const dl = window.claude?.use ? await claude.use('downloads') : null;
+    if (dl) await dl.save({ filename, data }); else download(new Blob([data], { type: 'application/json' }), filename);
+    backedUp();
+  } catch { toast('The backup wasn’t saved'); }
+}
+function drawBackup() {
+  const el = $('#backup'); if (!el) return;
+  if (!canPdf) { el.innerHTML = '<p>Keep a copy of everything you’ve written, or bring one back in.</p><p style="margin-top:12px"><button class="btn" data-act="export">Save a backup</button></p>'; return; }
+  if (backup?.file) {
+    const share = navigator.canShare?.({ files: [backup.file] });
+    el.innerHTML = `<p>Your PDF is ready: ${count(backup.n, 'page')}. ${share ? 'Tap Email or share, choose your mail app, and send it to yourself.' : 'Save it, then attach it to an email to yourself.'}</p><div class="row" style="margin-top:12px">${share ? '<button class="btn" data-act="sharepdf">Email or share</button>' : ''}<button class="btn ${share ? 'line' : ''}" data-act="savepdf">Save PDF</button></div>`;
+    return;
+  }
+  el.innerHTML = `<p>Your notes are kept only on this device, so save a copy now and then. The PDF has everything you’ve written, and you can restore your notebook from it.</p><p style="margin-top:12px"><button class="btn" data-act="export" ${backup?.busy ? 'disabled' : ''}>${backup?.busy ? `Making your PDF${backup.n ? `: page ${backup.n}` : '…'}` : 'Make a PDF to email'}</button></p>`;
+}
+// Everything in the notebook as [style, text] blocks for the PDF.
+async function notebookBlocks() {
+  const out = [['title', 'Bible Study Notebook'], ['meta', `Notebook saved ${nice(today())}`]], add = (s, t) => t && out.push([s, String(t)]);
+  const all = pages(), names = {};
+  for (const f of [...Object.values(METHODS), ...Object.values(TYPES)].flatMap(x => x.fields)) { const l = f[1].split('|'); f[0].split('|').forEach((k, i) => { names[k] ??= l[i]; }); }
+  for (const type of ['study', 'book', 'plan', 'verse', 'story', 'sermon', 'quote', 'guide', 'journal']) {
+    const some = all.filter(d => d.type === type && words(d)).sort(type === 'book' ? (a, b) => a.id.slice(5) - b.id.slice(5) : order); if (!some.length) continue;
+    add('section', TYPES[type].many);
+    for (const d of some) {
+      const fields = type === 'study' && !METHODS[d.method || 'page'] ? TYPES.study.fields : fieldsFor(type, d), done = new Set();
+      add('head', label(d) + (type === 'verse' && TRANSLATIONS[d.t] ? ` (${TRANSLATIONS[d.t][0]})` : ''));
+      add('text', type === 'verse' && d.text);
+      const put = (k, l) => { if (done.has(k)) return; done.add(k); const v = /^(date|start|end)$/.test(k) ? nice(d[k]) : d[k]; if (v && v !== label(d)) { add('label', l); add('text', v); } };
+      for (const f of fields) { const l = f[1].split('|'); f[0].split('|').forEach((k, i) => put(k, l[i])); }
+      for (const k of TEXT) put(k, names[k]);   // written under another study method
+    }
+  }
+  const marks = [...Store.items].filter(([, d]) => d.type === 'hl').flatMap(([id, d]) => { const [, b, c] = id.split('-').map(Number); return Object.keys(d.v || {}).filter(v => d.v[v]).map(v => ({ b, c, v: +v, e: 0 })); }).filter(r => BOOKS[r.b] && r.c && r.v).sort((a, b) => a.b - b.b || a.c - b.c || a.v - b.v);
+  if (marks.length) {
+    add('section', `Highlighted Verses (${T()})`);
+    for (const r of marks) { add('label', fmt(r)); add('text', await passage(r).catch(() => '')); }
+  }
+  for (const { id, v } of Store.list('days').sort((a, b) => a.id.localeCompare(b.id))) {
+    const days = Object.keys(v || {}).filter(s => v[s] && nice(s)).sort(); if (!days.length) continue;
+    add('section', `Devotionals in ${id.slice(5)}`); add('meta', `${count(days.length, 'day')} checked off`);
+    const months = new Map(); for (const s of days) { const m = nice(s, { month: 'long' }); months.set(m, [...(months.get(m) || []), day(s).getDate()]); }
+    for (const [m, n] of months) { add('label', m); add('text', n.join(', ')); }
+  }
+  return out;
+}
+
 let reading = null, year = new Date().getFullYear();
 const sizeRow = () => `<div class="row">${[[17, 'Small'], [19, 'Medium'], [22, 'Large'], [26, 'Extra large']].map(([n, l]) => `<button class="chip" data-size="${n}" aria-pressed="${prefs.size === n}">${l}</button>`).join('')}</div>`;
 function hashRef(h) {
@@ -432,12 +495,18 @@ const ACT = {
   async copyverse() { const s = `“${await pickedText()}” ${pickedRef()} (${T()})`; try { await navigator.clipboard.writeText(s); toast('Copied'); clearPick(); } catch { toast('Copying is blocked here'); } },
   install: () => Offline.install(), saveoffline: () => Offline.save(),
   async export() {
-    const data = JSON.stringify({ app: 'bible-study-notebook', saved: new Date().toISOString(), items: Object.fromEntries(Store.items) }, null, 1), filename = `bible-study-backup-${today()}.json`;
+    if (!canPdf) return saveJson();
+    if (!pages().length && !Store.items.size) return toast('There’s nothing to back up yet');
+    const at = Date.now(); backup = { busy: true, n: 0 }; const mine = backup; drawBackup();
     try {
-      const dl = window.claude?.use ? await claude.use('downloads') : null;
-      if (dl) await dl.save({ filename, data }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click(); }
-    } catch { toast('The backup wasn’t saved'); }
-  }
+      const name = `bible-study-${today()}`, { blob, pages: n } = await Pdf.make(await notebookBlocks(), backupText(), name + '.json', p => { mine.n = p; if (backup === mine) drawBackup(); });
+      if (backup === mine) { backup = { n, at, file: new File([blob], name + '.pdf', { type: 'application/pdf' }) }; drawBackup(); }
+    } catch { if (backup === mine) { backup = null; drawBackup(); } toast('The PDF couldn’t be made, so a plain backup was saved'); saveJson(); }
+  },
+  async sharepdf() { try { await navigator.share({ files: [backup.file], title: 'Bible Study notebook' }); backedUp(backup.at); } catch (e) { if (e.name !== 'AbortError') toast('Sharing didn’t work. Use Save PDF instead.'); } },
+  savepdf() { download(backup.file, backup.file.name); backedUp(backup.at); },
+  gobackup() { go('options'); $('#backup')?.parentElement.scrollIntoView(); },
+  laterbackup() { prefs.remindAfter = Date.now() + 7 * DAY; savePrefs(); $('#remind')?.remove(); }
 };
 const refFrom = b => { const r = hashRef(b.dataset.ref || b.dataset.look); r.e = +b.dataset.end || 0; return r; };
 document.addEventListener('click', e => {
@@ -472,9 +541,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.i
 document.addEventListener('change', async e => {
   if (e.target.id !== 'imp' || !e.target.files[0]) return;
   try {
-    const j = JSON.parse(await e.target.files[0].text()); let n = 0;
+    const f = e.target.files[0], j = JSON.parse(await (/\.pdf$/i.test(f.name) || f.type === 'application/pdf' ? Pdf.read(f) : f.text())); let n = 0;
     if (j.app !== 'bible-study-notebook') throw 0;
+    const empty = !pages().length;
     for (const [id, d] of Object.entries(j.items)) if (/^[\w-]{1,80}$/.test(id) && d && typeof d === 'object' && (TYPES[d.type] || ['hl', 'days', 'state'].includes(d.type)) && (Store.get(id)?.updated || 0) < (d.updated || 1)) { Store.restore(id, d); n++; }
+    if (n && empty) backedUp(Date.parse(j.saved) || 0);   // everything here is in that file
     toast(n ? `${count(n, 'item')} restored` : 'Everything in that backup is already here');
   } catch { toast('That file isn’t a backup from this app'); }
   e.target.value = '';
