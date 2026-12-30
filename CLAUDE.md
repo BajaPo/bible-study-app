@@ -7,10 +7,13 @@ Phone-first web app that replaces Baja's printed notebook (designed in Affinity)
 - `data.js`: fixed content. Books, study methods (`METHODS`), page templates (`TYPES`), topics, verse of the day. To add a field to a page, add a line here.
 - `store.js`: saving. In Claude it uses the artifact database; anywhere else it uses this browser's localStorage. Swap `connect()` and `push()` for a real backend.
 - `app.js`: views, reference parser, search, editor.
+- `offline.js`: Home Screen install and the offline copy of the Bible text. If text in `bible/` changes, raise the number in its `CACHE` name.
+- `sw.js`: service worker that opens the app offline. Add any new file the app loads to its `SHELL` list. If a font or icon changes, give it a new file name.
+- `manifest.webmanifest`, `icons/`: name and icon for the Home Screen.
 - `bible/`: BSB and KJV text, 8 files each, one chapter per line as `[bookIndex, [verses]]`. `PARTS` in `data.js` lists the first book of each file.
 
 - `fonts/study-display.woff2`: title font. Gloock narrowed to 87%, a free stand-in for Black Mango (paid, by Creativemedialab), under the license in `fonts/OFL.txt`. To use real Black Mango, buy a web license, change the `@font-face` at the top of `index.html`, and set `--thick` to 0.
-- Everything else is Quicksand Light (300), with heavier weights for labels and buttons, from Google Fonts. The signature is Yellowtail.
+- Everything else is Quicksand Light (300), with heavier weights for labels and buttons. The signature is Yellowtail. Both are from Google Fonts, kept in `fonts/` with their licenses so they work offline.
 
 ## Rules
 - Keep field keys and document ids stable, or convert old pages. People's notes depend on them.
@@ -19,9 +22,9 @@ Phone-first web app that replaces Baja's printed notebook (designed in Affinity)
 - KJV "LORD" capitals were restored from the American King James Version, because the source file had lost them.
 - Check every change at 360 to 390px wide, in light and dark.
 
-## To run as its own site (not built yet)
+## To run as its own site (partly built)
 1. Sign-in and a database, so notes sync between phone and computer. Without this, notes stay in one browser.
-2. Web app manifest, icon and service worker, so it installs on the Home Screen and works offline.
+2. Done: installs on the Home Screen and works offline. Needs https (or localhost). On iPhone the Home Screen app keeps its own notes, separate from Safari.
 3. Bring notes over: Notebook > Text size, translation and backup > Save a backup, then Restore a backup on the new site.
 
 ## From the printed notebook

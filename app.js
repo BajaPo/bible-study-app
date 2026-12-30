@@ -228,11 +228,20 @@ const VIEWS = {
   options() {
     view.innerHTML = headBar('Settings and backup', status(), 6) + `<section class="s"><h2>Translation</h2><div class="row">${Object.entries(TRANSLATIONS).map(([k, [, n]]) => `<button class="chip" data-t="${k}" aria-pressed="${prefs.t === k}">${n}</button>`).join('')}</div></section>
       <section class="s"><h2>Reading size</h2>${sizeRow()}<p class="scripture" style="font-size:var(--read);margin-top:8px">The LORD is my shepherd; I shall not want.</p></section>
-      <section class="s"><h2>Backup</h2><p>Keep a copy of everything you’ve written, or bring one back in.</p><div class="row" style="margin-top:12px"><button class="btn" data-act="export">Save a backup</button><label class="btn line" for="imp">Restore a backup</label><input id="imp" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></div></section>`;
+      <section class="s"><h2>Backup</h2><p>Keep a copy of everything you’ve written, or bring one back in.</p><div class="row" style="margin-top:12px"><button class="btn" data-act="export">Save a backup</button><label class="btn line" for="imp">Restore a backup</label><input id="imp" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></div></section>${Offline.supported ? '<section class="s" id="offline"></section>' : ''}`;
+    drawOffline();
   },
 
   e(rest) { openEditor(rest.join('-')); }
 };
+function drawOffline() {
+  const el = $('#offline'); if (!el) return;
+  const text = { saving: `Saving the Bible to this device: ${Offline.percent}%`, ready: 'Ready. The whole Bible and your notebook open without a connection.', failed: 'The Bible isn’t fully saved to this device yet. Connect to the internet and try again.' }[Offline.state];
+  const how = Offline.installed ? '' : Offline.canInstall ? '<p style="margin-top:12px"><button class="btn" data-act="install">Add to Home Screen</button></p>' :
+    Offline.apple ? '<p class="note" style="margin-top:12px">To add it to your Home Screen, open this page in Safari, tap Share, then Add to Home Screen. The Home Screen app keeps its own notes, so if you’ve already written some here, save a backup first and restore it there.</p>' :
+    '<p class="note" style="margin-top:12px">To add it to your Home Screen, open your browser’s menu and look for Install or Add to Home Screen.</p>';
+  el.innerHTML = `<h2>Offline and Home Screen</h2><p>${text}</p>${Offline.state === 'failed' ? '<p style="margin-top:12px"><button class="btn line" data-act="saveoffline">Try again</button></p>' : ''}${how}`;
+}
 let reading = null, year = new Date().getFullYear();
 const sizeRow = () => `<div class="row">${[[17, 'Small'], [19, 'Medium'], [22, 'Large'], [26, 'Extra large']].map(([n, l]) => `<button class="chip" data-size="${n}" aria-pressed="${prefs.size === n}">${l}</button>`).join('')}</div>`;
 function hashRef(h) {
@@ -421,6 +430,7 @@ const ACT = {
   },
   async noteverse() { const ref = pickedRef(), x = await pickedText(); startNew('study', { passage: ref, quoted: `“${x}” ${ref} (${T()})` }); },
   async copyverse() { const s = `“${await pickedText()}” ${pickedRef()} (${T()})`; try { await navigator.clipboard.writeText(s); toast('Copied'); clearPick(); } catch { toast('Copying is blocked here'); } },
+  install: () => Offline.install(), saveoffline: () => Offline.save(),
   async export() {
     const data = JSON.stringify({ app: 'bible-study-notebook', saved: new Date().toISOString(), items: Object.fromEntries(Store.items) }, null, 1), filename = `bible-study-backup-${today()}.json`;
     try {
@@ -485,6 +495,7 @@ function redraw() {
 }
 let drawT;
 savePrefs();
+Offline.start(drawOffline);
 const boot = d => {
   if (d?.find) Object.assign(find, d.find);
   Store.start(why => { clearTimeout(drawT); drawT = setTimeout(why === 'mode' ? () => cur.startsWith('e-') ? drawSaved() : ['today', 'notebook', 'options'].includes(cur) && redraw() : redraw, 60); });
