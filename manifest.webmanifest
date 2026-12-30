@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Bible Study",
   "short_name": "Bible Study",
-  "description": "Baja’s Bible, study notebook, sermon notes and devotional tracker.",
+  "description": "Read the Bible, keep study, sermon and journal notes, and track your devotionals.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

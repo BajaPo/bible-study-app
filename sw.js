@@ -3,9 +3,8 @@
 // nothing to bump here. Without a connection, the last copy is used. offline.js saves the Bible text.
 // Add any new file the app needs to SHELL. If a font or icon changes, give it a new file name.
 const CACHE = 'bsn-shell';
-const SHELL = ['./', 'data.js', 'store.js', 'offline.js', 'app.js', 'manifest.webmanifest',
-  'fonts/study-display.woff2', 'fonts/quicksand.woff2', 'fonts/quicksand-ext.woff2', 'fonts/quicksand-viet.woff2',
-  'fonts/yellowtail.woff2', 'fonts/yellowtail-ext.woff2', 'icons/icon-192.png'];
+const SHELL = ['./', 'data.js', 'store.js', 'offline.js', 'pdf.js', 'app.js', 'manifest.webmanifest',
+  'fonts/study-display.woff2', 'fonts/quicksand.woff2', 'fonts/quicksand-ext.woff2', 'fonts/quicksand-viet.woff2', 'icons/icon-192.png'];
 const WAIT = 4000;   // ms before a weak connection gives way to the saved copy
 
 const here = new URL('./', self.location).href;
